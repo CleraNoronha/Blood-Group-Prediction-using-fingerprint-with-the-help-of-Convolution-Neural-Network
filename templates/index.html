@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blood Group Detection from Fingerprint</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/three@0.150.0/build/three.min.js"></script>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <style>
+        /* CSS Variables for easy theme customization */
+        :root {
+            --primary: #00e6ff;
+            --secondary: #ff4d6d;
+            --highlight: #ffd700;
+            --background-dark: #05070a;
+            --background-alt: #0b0f14;
+            --glass-bg: rgba(11, 15, 20, 0.6);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --text-primary: #e8eaed;
+            --text-secondary: #969ba1;
+            --error-color: #ff3366;
+            
+            /* Animation settings */
+            --transition-fast: 0.2s ease-out;
+            --transition-medium: 0.4s ease-out;
+            --transition-slow: 0.6s ease-out;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: var(--background-dark);
+            color: var(--text-primary);
+            overflow-x: hidden;
+            min-height: 100vh;
+            line-height: 1.6;
+        }
+
+        /* Three.js canvas background */
+        #three-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        /* Fallback animated gradient background */
+        .fallback-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -2;
+            background: linear-gradient(45deg, var(--background-dark), var(--background-alt), #1a1a2e);
+            background-size: 400% 400%;
+            animation: gradientShift 15s ease infinite;
+            display: none; /* Hidden by default, shown if Three.js fails */
+        }
+
+        @keyframes gradientShift {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+
+        /* Main container */
+        .main-container {
+            position: relative;
+            z-index: 1;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem 1rem;
+        }
+
+        /* Hero section */
+        .hero {
+            text-align: center;
+            margin-bottom: 3rem;
+            animation: fadeInUp var(--transition-slow);
+        }
+
+       .hero h1 {
+            font-size: clamp(2.5rem, 5vw, 4rem);
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 0 20px rgba(0, 230, 255, 0.3);
+        }
+
+        .hero p {
+            font-size: 1.2rem;
+            color: var(--text-secondary);
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        /* Glassmorphism card */
+        .glass-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 2.5rem;
+            max-width: 500px;
+            width: 100%;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            transition: transform var(--transition-medium), box-shadow var(--transition-medium);
+        }
+
+        .glass-card:hover {
+            transform: translateY(-5px) scale(1.01);
+            box-shadow: 0 12px 40px rgba(0, 230, 255, 0.2);
+        }
+
+        /* Form styling */
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        .input-container {
+            position: relative;
+        }
+
+        .input-container i {
+            position: absolute;
+            left: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-secondary);
+            transition: color var(--transition-fast);
+        }
+
+        input, select {
+            width: 100%;
+            padding: 0.8rem 1rem 0.8rem 2.8rem;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--glass-border);
+            border-radius: 10px;
+            color: var(--text-primary);
+            font-size: 1rem;
+            transition: all var(--transition-fast);
+            outline: none;
+        }
+
+        input:focus, select:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 15px rgba(0, 230, 255, 0.3);
+        }
+        
+        input:focus ~ i, select:focus ~ i {
+            color: var(--primary);
+        }
+
+        input::placeholder { color: var(--text-secondary); }
+        select { -webkit-appearance: none; appearance: none; }
+        select option { background: var(--background-alt); color: var(--text-primary); }
+
+        /* File upload styling */
+        .file-upload {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            padding: 2rem;
+            border: 2px dashed var(--glass-border);
+            border-radius: 15px;
+            text-align: center;
+            cursor: pointer;
+            transition: all var(--transition-medium);
+        }
+
+        .file-upload:hover, .file-upload.drag-over {
+            border-color: var(--primary);
+            background: rgba(0, 230, 255, 0.05);
+        }
+
+        .file-upload input { position: absolute; opacity: 0; pointer-events: none; }
+        .upload-icon { font-size: 2rem; color: var(--primary); margin-bottom: 1rem; }
+        .upload-text { color: var(--text-secondary); }
+        .upload-text strong { color: var(--primary); }
+        .upload-text small { display: block; margin-top: 0.25rem; }
+
+        /* Image preview */
+        .preview-container {
+            margin-top: 1.5rem;
+            text-align: center;
+            display: none;
+            animation: zoomIn 0.5s ease-out;
+        }
+
+        @keyframes zoomIn {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .preview-image {
+            max-width: 150px;
+            max-height: 150px;
+            border-radius: 10px;
+            animation: glowPulse 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes glowPulse {
+            from { box-shadow: 0 0 15px var(--primary); }
+            to { box-shadow: 0 0 25px var(--secondary); }
+        }
+        
+        /* Detect Button */
+        .detect-btn {
+            position: relative;
+            display: block;
+            width: 100%;
+            padding: 0.9rem 2rem;
+            margin-top: 2rem;
+            background: linear-gradient(90deg, var(--primary), var(--secondary));
+            background-size: 200% 100%;
+            border: none;
+            border-radius: 50px;
+            color: #05070a;
+            font-size: 1rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            cursor: pointer;
+            outline: none;
+            transition: all var(--transition-medium);
+            box-shadow: 0 5px 15px rgba(0, 230, 255, 0.2);
+        }
+
+        .detect-btn:hover:not(:disabled) {
+            background-position: 100% 0;
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(255, 77, 109, 0.3);
+        }
+        
+        .detect-btn:active:not(:disabled) { 
+            transform: translateY(0) scale(0.98); 
+            box-shadow: 0 2px 10px rgba(0, 230, 255, 0.2);
+        }
+        .detect-btn:disabled { 
+            opacity: 0.5; 
+            cursor: not-allowed;
+            background: var(--glass-border);
+            box-shadow: none;
+        }
+
+        /* Button loader */
+        .btn-loader {
+            position: absolute;
+            top: -8px; left: -8px; right: -8px; bottom: -8px;
+            display: none;
+            border-radius: 50px;
+        }
+        .loader-ring {
+            width: calc(100% + 10px);
+            height: calc(100% + 10px);
+            border: 3px solid transparent;
+            border-top-color: var(--highlight);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            position: absolute;
+            top: -5px;
+            left: -5px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Result card */
+        .result-card {
+            margin-top: 2.5rem;
+            display: none;
+            animation: resultReveal var(--transition-slow);
+        }
+        .result-card.show { display: block; }
+        @keyframes resultReveal {
+            from { opacity: 0; transform: scale(0.9) translateY(20px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .result-title {
+            text-align: center;
+            font-size: 1.5rem;
+            margin-bottom: 2rem;
+            color: var(--primary);
+        }
+
+        .result-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        .result-item {
+            background: rgba(0, 0, 0, 0.2);
+            padding: 1rem;
+            border-radius: 10px;
+            text-align: center;
+        }
+        .result-label { font-size: 0.8rem; color: var(--text-secondary); text-transform: uppercase; }
+        .result-value { font-size: 1rem; font-weight: 500; margin-top: 0.25rem; }
+
+        .blood-group-result {
+            text-align: center;
+            padding: 1.5rem;
+            border: 2px solid var(--primary);
+            border-radius: 15px;
+        }
+        .blood-group-label { font-size: 1rem; color: var(--text-secondary); margin-bottom: 0.5rem; }
+        .blood-group-value {
+            font-size: 3.5rem;
+            font-weight: 700;
+            color: var(--primary);
+            animation: neonPulseResult 1.5s ease-in-out infinite alternate;
+        }
+        @keyframes neonPulseResult {
+            from { filter: drop-shadow(0 0 10px var(--primary)); }
+            to { filter: drop-shadow(0 0 20px var(--secondary)); }
+        }
+
+        .confidence-text { margin-top: 1rem; font-size: 0.9rem; color: var(--text-secondary); }
+        .error-message { color: var(--error-color); font-size: 0.9rem; margin-top: 1rem; text-align: center; display: none; }
+
+        @media (max-width: 768px) {
+            .glass-card { padding: 2rem 1.5rem; }
+            .result-grid { grid-template-columns: 1fr; }
+        }
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+    <div class="fallback-bg"></div>
+    <canvas id="three-canvas"></canvas>
+
+    <div class="main-container">
+        <header class="hero">
+            <h1>Blood Group Detection</h1>
+            <p>from Fingerprint</p>
+        </header>
+
+        <main id="form-card" class="glass-card">
+            <form id="detection-form" novalidate>
+                <div class="form-group">
+                    <label for="name">Name</label>
+                    <div class="input-container">
+                        <input type="text" id="name" name="name" placeholder="Enter full name" required>
+                        <i class="fas fa-user"></i>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="mobile">Mobile</label>
+                    <div class="input-container">
+                        <input type="tel" id="mobile" name="mobile" placeholder="Enter 10-digit number" required pattern="[0-9]{10}">
+                        <i class="fas fa-phone"></i>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="gender">Gender</label>
+                    <div class="input-container">
+                        <select id="gender" name="gender" required>
+                            <option value="">Select Gender</option>
+                            <option value="male">Male</option>
+                            <option value="female">Female</option>
+                            <option value="other">Other</option>
+                        </select>
+                         <i class="fas fa-venus-mars"></i>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="age">Age</label>
+                    <div class="input-container">
+                        <select id="age" name="age" required>
+                            <option value="">Select Age</option>
+                        </select>
+                         <i class="fas fa-calendar-alt"></i>
+                    </div>
+                </div>
+                <div class="form-group">
+                  <label for="fingerprint">Fingerprint Image</label>
+                  <div class="file-upload" id="file-upload" role="button" aria-label="Upload fingerprint image">
+                    <input type="file" id="fingerprint" name="file" accept="image/png, image/jpeg, image/bmp" required/>
+                    <i class="fas fa-cloud-upload-alt upload-icon"></i>
+                    <div class="upload-text">
+                      <strong>Click to upload</strong> or drag & drop<br>
+                      <small>PNG or JPG, Max 5MB</small>
+                    </div>
+                  </div>
+                  <div class="preview-container" id="preview-container">
+                    <img id="preview-image" class="preview-image" alt="Fingerprint preview" />
+                  </div>
+                </div>
+                <div id="form-error" class="error-message"></div>
+                <button type="submit" class="detect-btn" id="detect-btn">
+                    <span class="btn-text">Detect</span>
+                    <div class="btn-loader" id="btn-loader"><div class="loader-ring"></div></div>
+                </button>
+            </form>
+        </main>
+
+        <section id="result-card" class="glass-card result-card" aria-live="polite">
+            <h2 class="result-title">Analysis Complete</h2>
+            <div class="result-grid">
+                <div class="result-item"><div class="result-label">Name</div><div class="result-value" id="result-name"></div></div>
+                <div class="result-item"><div class="result-label">Age</div><div class="result-value" id="result-age"></div></div>
+                <div class="result-item"><div class="result-label">Gender</div><div class="result-value" id="result-gender"></div></div>
+                <div class="result-item"><div class="result-label">Mobile</div><div class="result-value" id="result-mobile"></div></div>
+            </div>
+            <div class="blood-group-result">
+                <div class="blood-group-label">Predicted Blood Group</div>
+                <div class="blood-group-value" id="blood-group-value"></div>
+                <div class="confidence-text">Confidence: <span id="confidence-text"></span></div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            /**
+             * ===================================================================
+             * CONFIGURATION & GLOBAL STATE
+             * ===================================================================
+             */
+            const CONFIG = {
+                killSwitch: false, // Set true to disable Three.js for debugging
+                maxFileSizeBytes: 5 * 1024 * 1024,
+                mobileBreakpoint: 768,
+                lowMemoryThresholdGB: 2,
+                three: {
+                    particleCount: { desktop: 200, mobile: 60 },
+                    icosaCount: { desktop: 12, mobile: 6 }
+                }
+            };
+
+            const state = {
+                isMobile: window.innerWidth <= CONFIG.mobileBreakpoint,
+                isLowMemory: (navigator.deviceMemory || 4) < CONFIG.lowMemoryThresholdGB,
+                three: { scene: null, camera: null, renderer: null, particles: null, icosaGroup: null, animationId: null }
+            };
+
+            const $ = sel => document.querySelector(sel);
+
+            /**
+             * ===================================================================
+             * THREE.JS BACKGROUND LOGIC
+             * ===================================================================
+             */
+            function initThreeJS() {
+                if (CONFIG.killSwitch || state.isLowMemory) {
+                    $('.fallback-bg').style.display = 'block';
+                    return;
+                }
+
+                try {
+                    const canvas = $('#three-canvas');
+                    state.three.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+                    state.three.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                    state.three.renderer.setSize(window.innerWidth, window.innerHeight);
+
+                    state.three.scene = new THREE.Scene();
+                    state.three.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+                    state.three.camera.position.z = 8;
+
+                    const ambientLight = new THREE.AmbientLight(0xffffff, 0.3);
+                    const pointLight = new THREE.PointLight(cssVarToHex('--primary'), 1, 100);
+                    pointLight.position.set(-10, 10, 10);
+                    state.three.scene.add(ambientLight, pointLight);
+
+                    const pCount = state.isMobile ? CONFIG.three.particleCount.mobile : CONFIG.three.particleCount.desktop;
+                    const pGeo = new THREE.BufferGeometry();
+                    const pPos = new Float32Array(pCount * 3);
+                    for (let i = 0; i < pCount; i++) {
+                        pPos[i * 3 + 0] = (Math.random() - 0.5) * 20;
+                        pPos[i * 3 + 1] = (Math.random() - 0.5) * 20;
+                        pPos[i * 3 + 2] = (Math.random() - 0.5) * 20;
+                    }
+                    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+                    const pMat = new THREE.PointsMaterial({ color: cssVarToHex('--primary'), size: 0.05, transparent: true, opacity: 0.7 });
+                    state.three.particles = new THREE.Points(pGeo, pMat);
+                    state.three.scene.add(state.three.particles);
+
+                    state.three.icosaGroup = new THREE.Group();
+                    const iCount = state.isMobile ? CONFIG.three.icosaCount.mobile : CONFIG.three.icosaCount.desktop;
+                    const iGeo = new THREE.IcosahedronGeometry(0.5, 0);
+                    for (let i = 0; i < iCount; i++) {
+                        const iMat = new THREE.MeshStandardMaterial({
+                            color: i % 2 === 0 ? cssVarToHex('--primary') : cssVarToHex('--secondary'),
+                            roughness: 0.6, metalness: 0.2
+                        });
+                        const mesh = new THREE.Mesh(iGeo, iMat);
+                        mesh.position.set((Math.random() - 0.5) * 15, (Math.random() - 0.5) * 15, (Math.random() - 0.5) * 15);
+                        mesh.userData = {
+                            rotationSpeed: Math.random() * 0.005,
+                            oscillationSpeed: Math.random() * 0.5 + 0.5,
+                            oscillationAmp: Math.random() * 0.1 + 0.05,
+                            baseY: mesh.position.y
+                        };
+                        state.three.icosaGroup.add(mesh);
+                    }
+                    state.three.scene.add(state.three.icosaGroup);
+
+                    const resizeObserver = new ResizeObserver(onWindowResize);
+                    resizeObserver.observe(document.body);
+                    document.addEventListener('mousemove', onMouseMove, { passive: true });
+
+                    animate();
+                } catch (error) {
+                    console.error("Three.js initialization failed:", error);
+                    $('.fallback-bg').style.display = 'block';
+                    if (state.three.animationId) cancelAnimationFrame(state.three.animationId);
+                }
+            }
+            
+            function cssVarToHex(varName) {
+                const colorStr = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+                return new THREE.Color(colorStr);
+            }
+
+            function onWindowResize() {
+                if (!state.three.camera || !state.three.renderer) return;
+                state.three.camera.aspect = window.innerWidth / window.innerHeight;
+                state.three.camera.updateProjectionMatrix();
+                state.three.renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+
+            let mouseX = 0, mouseY = 0;
+            function onMouseMove(event) {
+                mouseX = (event.clientX / window.innerWidth) * 2 - 1;
+                mouseY = -(event.clientY / window.innerHeight) * 2 + 1;
+            }
+
+            function animate() {
+                state.three.animationId = requestAnimationFrame(animate);
+                const { camera, scene, renderer, particles, icosaGroup } = state.three;
+                if(!renderer) return;
+
+                const time = Date.now() * 0.001;
+                if (particles) particles.rotation.y += 0.0005;
+
+                if (icosaGroup) {
+                    icosaGroup.children.forEach(mesh => {
+                        mesh.rotation.x += mesh.userData.rotationSpeed;
+                        mesh.rotation.y += mesh.userData.rotationSpeed;
+                        mesh.position.y = mesh.userData.baseY + Math.sin(time * mesh.userData.oscillationSpeed) * mesh.userData.oscillationAmp;
+                    });
+                }
+                
+                if (camera) {
+                    camera.position.x += (mouseX * 1.5 - camera.position.x) * 0.02;
+                    camera.position.y += (mouseY * 1.5 - camera.position.y) * 0.02;
+                    camera.lookAt(scene.position);
+                }
+                
+                renderer.render(scene, camera);
+            }
+
+            /**
+             * ===================================================================
+             * UI & FORM LOGIC
+             * ===================================================================
+             */
+            function buildUI() {
+                const ageSelect = $('#age');
+                for (let i = 1; i <= 100; i++) {
+                    const option = document.createElement('option');
+                    option.value = i; option.textContent = i; ageSelect.appendChild(option);
+                }
+                
+                const fileUpload = $('#file-upload'), fileInput = $('#fingerprint');
+                fileUpload.addEventListener('click', () => fileInput.click());
+                ['dragenter','dragover','dragleave','drop'].forEach(e => fileUpload.addEventListener(e, pEvent));
+                fileUpload.addEventListener('dragover', () => fileUpload.classList.add('drag-over'));
+                fileUpload.addEventListener('dragleave', () => fileUpload.classList.remove('drag-over'));
+                fileUpload.addEventListener('drop', e => {
+                    fileUpload.classList.remove('drag-over');
+                    if (e.dataTransfer.files.length) {
+                        fileInput.files = e.dataTransfer.files;
+                        handleUpload(e.dataTransfer.files[0]);
+                    }
+                });
+                fileInput.addEventListener('change', e => e.target.files.length && handleUpload(e.target.files[0]));
+                function pEvent(e) { e.preventDefault(); e.stopPropagation(); }
+
+                $('#detection-form').addEventListener('submit', submitForm);
+            }
+
+            function handleUpload(file) {
+                $('#form-error').style.display = 'none';
+                if (!file.type.startsWith('image/')) return showError('Please upload an image file (PNG, JPG).');
+                if (file.size > CONFIG.maxFileSizeBytes) return showError(`File size must be under 5MB.`);
+
+                const reader = new FileReader();
+                reader.onload = e => {
+                    $('#preview-image').src = e.target.result;
+                    $('#preview-container').style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+            }
+
+            async function submitForm(e) {
+                e.preventDefault();
+                $('#form-error').style.display = 'none';
+                const form = e.target;
+                const formData = new FormData(form);
+                let isValid = true;
+                
+                // Use `form.checkValidity()` for better HTML5 validation
+                if (!form.checkValidity()){
+                     isValid = false;
+                }
+                
+                if (!isValid) return showError('Please fill out all fields and upload an image.');
+                
+                if(!/^[0-9]{10}$/.test(formData.get('mobile'))) return showError('Please enter a valid 10-digit mobile number.');
+
+                setLoading(true);
+                try {
+                    // CHANGED: Replaced mock call with actual fetch to the backend.
+                    
+                    // Your backend only needs the file, so we create a new FormData for the request.
+                    const backendFormData = new FormData();
+                    backendFormData.append('file', formData.get('file'));
+                    
+                    const response = await fetch('/predict', {
+                        method: 'POST',
+                        body: backendFormData 
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`Server responded with error: ${response.status}`);
+                    }
+                    
+                    const result = await response.json();
+                    
+                    if (result.error) {
+                        throw new Error(result.error);
+                    }
+
+                    showResult(formData, result);
+
+                } catch (error) {
+                    console.error('Submission error:', error);
+                    showError(error.message || 'Analysis failed. Please try again.');
+                } finally {
+                    setLoading(false);
+                }
+            }
+
+            function setLoading(isLoading) {
+                const btn = $('#detect-btn');
+                btn.disabled = isLoading;
+                btn.setAttribute('aria-busy', isLoading);
+                $('.btn-text').style.opacity = isLoading ? '0' : '1';
+                $('#btn-loader').style.display = isLoading ? 'block' : 'none';
+            }
+
+            function showError(message) {
+                const errorEl = $('#form-error');
+                errorEl.textContent = message;
+                errorEl.style.display = 'block';
+            }
+
+            function showResult(formData, result) {
+                $('#result-name').textContent = formData.get('name');
+                $('#result-mobile').textContent = formData.get('mobile');
+                $('#result-gender').textContent = formData.get('gender');
+                $('#result-age').textContent = formData.get('age');
+                $('#blood-group-value').textContent = result.predicted_label;
+                $('#confidence-text').textContent = `${Math.round(result.confidence * 100)}%`;
+
+                $('#form-card').style.display = 'none';
+                $('#result-card').classList.add('show');
+            }
+            
+            /**
+             * ===================================================================
+             * INITIALIZATION
+             * ===================================================================
+             */
+            initThreeJS();
+            buildUI();
+        });
+    </script>
+</body>
+</html>
